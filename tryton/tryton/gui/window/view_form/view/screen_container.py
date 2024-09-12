@@ -21,14 +21,12 @@ class Between(Gtk.HBox):
         super().__init__()
         self.from_ = _entry()
         self.pack_start(self.from_, expand=True, fill=True, padding=0)
-        self.pack_start(
-            Gtk.Label(label=_('..')), expand=False, fill=False, padding=0)
+        self.pack_start(Gtk.Label(label=_("..")), expand=False, fill=False, padding=0)
         self.to = _entry()
         self.pack_start(self.to, expand=True, fill=True, padding=0)
 
         if self._changed_signal:
-            self.from_.connect_after(
-                self._changed_signal, self._from_changed)
+            self.from_.connect_after(self._changed_signal, self._from_changed)
 
     @property
     def _connect_widgets(self):
@@ -47,13 +45,13 @@ class Between(Gtk.HBox):
         to = self._get_formatted_value(self.to)
         if from_ and to:
             if from_ != to:
-                return '%s..%s' % (quote(from_), quote(to))
+                return "%s..%s" % (quote(from_), quote(to))
             else:
                 return quote(from_)
         elif from_:
-            return '>=%s' % quote(from_)
+            return ">=%s" % quote(from_)
         elif to:
-            return '<=%s' % quote(to)
+            return "<=%s" % quote(to)
 
     def _get_value(self, entry):
         raise NotImplementedError
@@ -100,7 +98,7 @@ class BetweenDates(Between):
 
 class Dates(BetweenDates):
     _entry = Date
-    _changed_signal = 'date-changed'
+    _changed_signal = "date-changed"
 
     def _get_value(self, widget):
         # Coog Specific: see #21005
@@ -115,7 +113,7 @@ class Dates(BetweenDates):
 
 class Times(BetweenDates):
     _entry = Time
-    _changed_signal = 'time-changed'
+    _changed_signal = "time-changed"
 
     @property
     def _connect_widgets(self):
@@ -133,7 +131,7 @@ class Times(BetweenDates):
 
 class DateTimes(BetweenDates):
     _entry = DateTime
-    _changed_signal = 'datetime-changed'
+    _changed_signal = "datetime-changed"
 
     def __init__(self, date_format, time_format):
         super().__init__()
@@ -154,11 +152,12 @@ class DateTimes(BetweenDates):
         value = self._get_value(widget)
         if value:
             return value.strftime(
-                widget.props.date_format + ' ' + widget.props.time_format)
+                widget.props.date_format + " " + widget.props.time_format
+            )
 
 
 class Numbers(Between):
-    _changed_signal = 'changed'
+    _changed_signal = "changed"
 
     def __init__(self):
         super().__init__(NumberEntry)
@@ -170,7 +169,7 @@ class Numbers(Between):
     _get_formatted_value = _get_value
 
     def _set_value(self, entry, value):
-        entry.set_text(value or '')
+        entry.set_text(value or "")
 
 
 class Selection(Gtk.ScrolledWindow):
@@ -186,13 +185,12 @@ class Selection(Gtk.ScrolledWindow):
         column = Gtk.TreeViewColumn()
         cell = Gtk.CellRendererText()
         column.pack_start(cell, expand=True)
-        column.add_attribute(cell, 'text', 0)
+        column.add_attribute(cell, "text", 0)
         self.treeview.append_column(column)
         self.treeview.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
         self.treeview.set_headers_visible(False)
         self.add(self.treeview)
-        self.set_policy(
-            Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.set_shadow_type(Gtk.ShadowType.ETCHED_IN)
         self.set_min_content_height(min(20 * len(selections), 200))
         self.set_max_content_height(200)
@@ -205,12 +203,13 @@ class Selection(Gtk.ScrolledWindow):
         for path in paths:
             iter_ = model.get_iter(path)
             values.append(model.get_value(iter_, 0))
-        return ';'.join(quote(v) for v in values)
+        return ";".join(quote(v) for v in values)
 
 
 class ScreenContainer(object):
 
-    def __init__(self, tab_domain):
+    def __init__(self, screen, tab_domain, show_filter=True):
+        self.screen = screen
         self.viewport = Gtk.Viewport()
         self.viewport.set_shadow_type(Gtk.ShadowType.NONE)
         self.vbox = Gtk.VBox(spacing=3)
@@ -219,7 +218,7 @@ class ScreenContainer(object):
         self.alternate_view = False
         self.search_popover = None
         self.search_grid = None
-        self.last_search_text = ''
+        self.last_search_text = ""
         self.tab_domain = tab_domain or []
         self.tab_counter = []
 
@@ -230,25 +229,27 @@ class ScreenContainer(object):
         hbox = Gtk.HBox(homogeneous=False, spacing=0)
 
         self.search_entry = Gtk.Entry()
-        self.search_entry.set_placeholder_text(_('Search'))
+        self.search_entry.set_placeholder_text(_("Search"))
         self.search_entry.set_alignment(0.0)
         self.search_entry.set_icon_from_pixbuf(
             Gtk.EntryIconPosition.PRIMARY,
-            common.IconFactory.get_pixbuf('tryton-filter', Gtk.IconSize.MENU))
+            common.IconFactory.get_pixbuf("tryton-filter", Gtk.IconSize.MENU),
+        )
         self.search_entry.set_icon_tooltip_text(
-            Gtk.EntryIconPosition.PRIMARY, _('Open filters'))
+            Gtk.EntryIconPosition.PRIMARY, _("Open filters")
+        )
         self.completion = Gtk.EntryCompletion()
         self.completion.set_model(Gtk.ListStore(str))
         self.completion.set_text_column(0)
         self.completion.props.inline_selection = True
         self.completion.props.popup_set_width = False
         self.completion.set_match_func(lambda *a: True)
-        self.completion.connect('match-selected', self.match_selected)
-        self.search_entry.connect('activate', self.activate)
+        self.completion.connect("match-selected", self.match_selected)
+        self.search_entry.connect("activate", self.activate)
         self.search_entry.set_completion(self.completion)
-        self.search_entry.connect('key-press-event', self.key_press)
-        self.search_entry.connect('focus-in-event', self.focus_in)
-        self.search_entry.connect('icon-press', self.icon_press)
+        self.search_entry.connect("key-press-event", self.key_press)
+        self.search_entry.connect("focus-in-event", self.focus_in)
+        self.search_entry.connect("icon-press", self.icon_press)
 
         hbox.pack_start(self.search_entry, expand=True, fill=True, padding=0)
 
@@ -263,19 +264,23 @@ class ScreenContainer(object):
             def menu_position(menu, data=None):
                 widget_allocation = widget.get_allocation()
                 x, y = widget.get_window().get_root_coords(
-                    widget_allocation.x, widget_allocation.y)
+                    widget_allocation.x, widget_allocation.y
+                )
                 return (x, y + widget_allocation.height, False)
 
             for id_, name, domain, access in self.bookmarks():
                 menuitem = Gtk.MenuItem(label=name)
-                menuitem.connect('activate', self.bookmark_activate, domain)
+                menuitem.connect("activate", self.bookmark_activate, domain)
                 menu.add(menuitem)
 
             menu.show_all()
-            if hasattr(menu, 'popup_at_widget'):
+            if hasattr(menu, "popup_at_widget"):
                 menu.popup_at_widget(
-                    widget, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST,
-                    Gtk.get_current_event())
+                    widget,
+                    Gdk.Gravity.SOUTH_WEST,
+                    Gdk.Gravity.NORTH_WEST,
+                    Gtk.get_current_event(),
+                )
             else:
                 menu.popup(None, None, menu_position, 0, 0)
 
@@ -284,51 +289,55 @@ class ScreenContainer(object):
 
         but_bookmark = Gtk.ToggleButton()
         self.but_bookmark = but_bookmark
-        tooltips.set_tip(but_bookmark, _('Show bookmarks of filters'))
-        but_bookmark.add(common.IconFactory.get_image(
-                'tryton-bookmarks', Gtk.IconSize.SMALL_TOOLBAR))
+        tooltips.set_tip(but_bookmark, _("Show bookmarks of filters"))
+        but_bookmark.add(
+            common.IconFactory.get_image("tryton-bookmarks", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         but_bookmark.set_relief(Gtk.ReliefStyle.NONE)
         menu = Gtk.Menu()
-        menu.set_property('reserve-toggle-size', False)
-        menu.connect('deactivate', deactivate, but_bookmark)
+        menu.set_property("reserve-toggle-size", False)
+        menu.connect("deactivate", deactivate, but_bookmark)
         but_bookmark._menu = menu
-        but_bookmark.connect('toggled', popup)
+        but_bookmark.connect("toggled", popup)
         hbox.pack_start(but_bookmark, expand=False, fill=False, padding=0)
 
         but_active = Gtk.ToggleButton()
         self.but_active = but_active
         self._set_active_tooltip()
-        but_active.add(common.IconFactory.get_image(
-                'tryton-archive', Gtk.IconSize.SMALL_TOOLBAR))
+        but_active.add(
+            common.IconFactory.get_image("tryton-archive", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         but_active.set_relief(Gtk.ReliefStyle.NONE)
-        but_active.connect('toggled', self.search_active)
+        but_active.connect("toggled", self.search_active)
         hbox.pack_start(but_active, expand=False, fill=False, padding=0)
 
         but_prev = Gtk.Button()
         self.but_prev = but_prev
-        tooltips.set_tip(but_prev, _('Previous'))
-        but_prev.connect('clicked', self.search_prev)
-        but_prev.add(common.IconFactory.get_image(
-                'tryton-back', Gtk.IconSize.SMALL_TOOLBAR))
+        tooltips.set_tip(but_prev, _("Previous"))
+        but_prev.connect("clicked", self.search_prev)
+        but_prev.add(
+            common.IconFactory.get_image("tryton-back", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         but_prev.set_relief(Gtk.ReliefStyle.NONE)
         hbox.pack_start(but_prev, expand=False, fill=False, padding=0)
 
         but_next = Gtk.Button()
         self.but_next = but_next
-        tooltips.set_tip(but_next, _('Next'))
-        but_next.connect('clicked', self.search_next)
-        but_next.add(common.IconFactory.get_image(
-                'tryton-forward', Gtk.IconSize.SMALL_TOOLBAR))
+        tooltips.set_tip(but_next, _("Next"))
+        but_next.connect("clicked", self.search_next)
+        but_next.add(
+            common.IconFactory.get_image("tryton-forward", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         but_next.set_relief(Gtk.ReliefStyle.NONE)
         hbox.pack_start(but_next, expand=False, fill=False, padding=0)
 
-        hbox.show_all()
-        self.filter_vbox.pack_start(hbox, expand=False, fill=False, padding=0)
+        if show_filter:
+            hbox.show_all()
+            self.filter_vbox.pack_start(hbox, expand=False, fill=False, padding=0)
 
         hseparator = Gtk.HSeparator()
         hseparator.show()
-        self.filter_vbox.pack_start(
-            hseparator, expand=False, fill=False, padding=0)
+        self.filter_vbox.pack_start(hseparator, expand=False, fill=False, padding=0)
 
         if self.tab_domain:
             self.notebook = Gtk.Notebook()
@@ -340,7 +349,7 @@ class ScreenContainer(object):
             self.notebook.set_scrollable(True)
             for name, domain, count in self.tab_domain:
                 hbox = Gtk.HBox(spacing=3)
-                label = Gtk.Label(label='_' + name)
+                label = Gtk.Label(label="_" + name)
                 label.set_use_underline(True)
                 hbox.pack_start(label, expand=True, fill=True, padding=0)
                 counter = Gtk.Label()
@@ -349,24 +358,26 @@ class ScreenContainer(object):
                 self.notebook.append_page(Gtk.VBox(), hbox)
                 self.tab_counter.append(counter)
             self.filter_vbox.pack_start(
-                self.notebook, expand=True, fill=True, padding=0)
+                self.notebook, expand=True, fill=True, padding=0
+            )
             self.notebook.show_all()
             # Set the current page before connecting to switch-page to not
             # trigger the search a second times.
             self.notebook.set_current_page(0)
             self.notebook.get_nth_page(0).pack_end(
-                self.viewport, expand=True, fill=True, padding=0)
-            self.notebook.connect('switch-page', self.switch_page)
-            self.notebook.connect_after('switch-page', self.switch_page_after)
+                self.viewport, expand=True, fill=True, padding=0
+            )
+            self.notebook.connect("switch-page", self.switch_page)
+            self.notebook.connect_after("switch-page", self.switch_page_after)
             filter_expand = True
         else:
             self.notebook = None
-            self.vbox.pack_end(
-                self.viewport, expand=True, fill=True, padding=0)
+            self.vbox.pack_end(self.viewport, expand=True, fill=True, padding=0)
             filter_expand = False
 
         self.vbox.pack_start(
-            self.filter_vbox, expand=filter_expand, fill=True, padding=0)
+            self.filter_vbox, expand=filter_expand, fill=True, padding=0
+        )
 
         self.but_next.set_sensitive(False)
         self.but_prev.set_sensitive(False)
@@ -388,9 +399,9 @@ class ScreenContainer(object):
             self.notebook.set_show_tabs(True)
             if self.viewport in self.vbox.get_children():
                 self.vbox.remove(self.viewport)
-                self.notebook.get_nth_page(self.notebook.get_current_page()
-                    ).pack_end(
-                        self.viewport, expand=True, fill=True, padding=0)
+                self.notebook.get_nth_page(self.notebook.get_current_page()).pack_end(
+                    self.viewport, expand=True, fill=True, padding=0
+                )
 
     def hide_filter(self):
         if self.filter_vbox:
@@ -398,10 +409,10 @@ class ScreenContainer(object):
         if self.notebook:
             self.notebook.set_show_tabs(False)
             if self.viewport not in self.vbox.get_children():
-                self.notebook.get_nth_page(self.notebook.get_current_page()
-                    ).remove(self.viewport)
-                self.vbox.pack_end(
-                    self.viewport, expand=True, fill=True, padding=0)
+                self.notebook.get_nth_page(self.notebook.get_current_page()).remove(
+                    self.viewport
+                )
+                self.vbox.pack_end(self.viewport, expand=True, fill=True, padding=0)
 
     def set(self, widget):
         viewport1 = self.viewport
@@ -431,8 +442,7 @@ class ScreenContainer(object):
         self.bookmark_match()
 
     def bookmarks(self):
-        for id_, name, domain, access in common.VIEW_SEARCH[
-                self.screen.model_name]:
+        for id_, name, domain, access in common.VIEW_SEARCH[self.screen.model_name]:
             if self.screen.domain_parser.stringable(domain):
                 yield id_, name, domain, access
 
@@ -447,35 +457,41 @@ class ScreenContainer(object):
             for id_, name, domain, access in self.bookmarks():
                 text = self.screen.domain_parser.string(domain)
                 domain = self.screen.domain_parser.parse(text)
-                if (text == current_text
-                        or domain == current_domain):
+                if text == current_text or domain == current_domain:
                     self.search_entry.set_icon_from_pixbuf(
                         Gtk.EntryIconPosition.SECONDARY,
                         common.IconFactory.get_pixbuf(
-                            'tryton-bookmark', Gtk.IconSize.MENU))
+                            "tryton-bookmark", Gtk.IconSize.MENU
+                        ),
+                    )
                     self.search_entry.set_icon_tooltip_text(
-                        Gtk.EntryIconPosition.SECONDARY,
-                        _('Remove this bookmark'))
+                        Gtk.EntryIconPosition.SECONDARY, _("Remove this bookmark")
+                    )
                     self.search_entry.set_icon_activatable(
-                        Gtk.EntryIconPosition.SECONDARY, access)
+                        Gtk.EntryIconPosition.SECONDARY, access
+                    )
                     self.search_entry.set_icon_sensitive(
-                        Gtk.EntryIconPosition.SECONDARY, access)
+                        Gtk.EntryIconPosition.SECONDARY, access
+                    )
                     return id_
             self.search_entry.set_icon_activatable(
-                Gtk.EntryIconPosition.SECONDARY, bool(current_text))
+                Gtk.EntryIconPosition.SECONDARY, bool(current_text)
+            )
             self.search_entry.set_icon_sensitive(
-                Gtk.EntryIconPosition.SECONDARY, bool(current_text))
+                Gtk.EntryIconPosition.SECONDARY, bool(current_text)
+            )
         self.search_entry.set_icon_from_pixbuf(
             Gtk.EntryIconPosition.SECONDARY,
-            common.IconFactory.get_pixbuf(
-                'tryton-bookmark-border', Gtk.IconSize.MENU))
+            common.IconFactory.get_pixbuf("tryton-bookmark-border", Gtk.IconSize.MENU),
+        )
         if current_text:
             self.search_entry.set_icon_tooltip_text(
-                Gtk.EntryIconPosition.SECONDARY, _('Bookmark this filter'))
-        elif self.search_entry.get_icon_tooltip_text(
-                Gtk.EntryIconPosition.SECONDARY):
+                Gtk.EntryIconPosition.SECONDARY, _("Bookmark this filter")
+            )
+        elif self.search_entry.get_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY):
             self.search_entry.set_icon_tooltip_text(
-                Gtk.EntryIconPosition.SECONDARY, None)
+                Gtk.EntryIconPosition.SECONDARY, None
+            )
 
     def search_next(self, widget=None):
         self.screen.search_next(self.get_text())
@@ -489,9 +505,9 @@ class ScreenContainer(object):
 
     def _set_active_tooltip(self):
         if self.but_active.get_active():
-            tooltip = _('Show active records')
+            tooltip = _("Show active records")
         else:
-            tooltip = _('Show inactive records')
+            tooltip = _("Show inactive records")
         tooltips = common.Tooltips()
         tooltips.set_tip(self.but_active, tooltip)
 
@@ -538,16 +554,16 @@ class ScreenContainer(object):
         label = self.tab_counter[idx]
         tooltip = common.Tooltips()
         if count is None:
-            label.set_label('')
-            tooltip.set_tip(label, '')
+            label.set_label("")
+            tooltip.set_tip(label, "")
         else:
             tip = common.humanize(count)
             if count >= 1000:
-                tip += '+'
+                tip += "+"
             tooltip.set_tip(label, tip)
-            fmt = '(%d)'
+            fmt = "(%d)"
             if count > 99:
-                fmt = '(%d+)'
+                fmt = "(%d+)"
                 count = 99
             label.set_label(fmt % count)
 
@@ -556,7 +572,8 @@ class ScreenContainer(object):
             if not self.search_entry.props.window:
                 return
             self.update()
-            self.search_entry.emit('changed')
+            self.search_entry.emit("changed")
+
         GLib.idle_add(callback)
 
     def activate(self, widget):
@@ -580,6 +597,7 @@ class ScreenContainer(object):
                 return
             self.update()
             self.bookmark_match()
+
         GLib.idle_add(keypress)
 
     def icon_press(self, widget, icon_pos, event):
@@ -593,7 +611,7 @@ class ScreenContainer(object):
                 text = self.get_text()
                 if not text:
                     return
-                name = common.ask(_('Bookmark Name:'))
+                name = common.ask(_("Bookmark Name:"))
                 if not name:
                     return
                 domain = self.screen.domain_parser.parse(text)
@@ -607,7 +625,7 @@ class ScreenContainer(object):
 
     def focus_in(self, widget, event):
         self.update()
-        self.search_entry.emit('changed')
+        self.search_entry.emit("changed")
 
     def search_box(self, widget):
         def window_hide(window, *args):
@@ -616,7 +634,7 @@ class ScreenContainer(object):
 
         def search():
             self.search_popover.popdown()
-            text = ''
+            text = ""
             for label, entry in self.search_grid.fields:
                 if isinstance(entry, Gtk.ComboBoxText):
                     value = quote(entry.get_active_text()) or None
@@ -625,7 +643,7 @@ class ScreenContainer(object):
                 else:
                     value = quote(entry.get_text()) or None
                 if value is not None:
-                    text += quote(label) + ': ' + value + ' '
+                    text += quote(label) + ": " + value + " "
             self.set_text(text)
             self.do_search()
             # Store text after doing the search
@@ -637,73 +655,82 @@ class ScreenContainer(object):
             self.search_popover.set_relative_to(widget)
 
             vbox = Gtk.VBox()
-            fields = [f for f in self.screen.domain_parser.fields.values()
-                if f.get('searchable', True) and '.' not in f['name']]
+            fields = [
+                f
+                for f in self.screen.domain_parser.fields.values()
+                if f.get("searchable", True) and "." not in f["name"]
+            ]
             self.search_grid = Gtk.Grid(column_spacing=3, row_spacing=3)
 
             # Fill table with fields
             self.search_grid.fields = []
             for i, field in enumerate(fields):
                 label = Gtk.Label(
-                    label=field['string'],
-                    halign=Gtk.Align.START, valign=Gtk.Align.START)
+                    label=field["string"],
+                    halign=Gtk.Align.START,
+                    valign=Gtk.Align.START,
+                )
                 self.search_grid.attach(label, 0, i, 1, 1)
-                if field['type'] == 'boolean':
+                if field["type"] == "boolean":
                     entry = Gtk.ComboBoxText()
-                    entry.append_text('')
-                    selections = (_('True'), _('False'))
+                    entry.append_text("")
+                    selections = (_("True"), _("False"))
                     for selection in selections:
                         entry.append_text(selection)
-                elif field['type'] in ['selection', 'multiselection']:
-                    selections = tuple(x[1] for x in field['selection'])
+                elif field["type"] in ["selection", "multiselection"]:
+                    selections = tuple(x[1] for x in field["selection"])
                     entry = Selection(selections)
                     entry.set_vexpand(True)
-                elif field['type'] in ('date', 'datetime', 'time'):
+                elif field["type"] in ("date", "datetime", "time"):
                     date_format = common.date_format(
-                        self.screen.context.get('date_format'))
-                    if field['type'] == 'date':
+                        self.screen.context.get("date_format")
+                    )
+                    if field["type"] == "date":
                         entry = Dates(date_format)
-                    elif field['type'] in ('datetime', 'time'):
-                        time_format = PYSONDecoder({}).decode(field['format'])
-                        if field['type'] == 'time':
+                    elif field["type"] in ("datetime", "time"):
+                        time_format = PYSONDecoder({}).decode(field["format"])
+                        if field["type"] == "time":
                             entry = Times(time_format)
-                        elif field['type'] == 'datetime':
+                        elif field["type"] == "datetime":
                             entry = DateTimes(date_format, time_format)
-                    entry.connect('activate', lambda *a: search())
-                elif field['type'] in ['integer', 'float', 'numeric']:
+                    entry.connect("activate", lambda *a: search())
+                elif field["type"] in ["integer", "float", "numeric"]:
                     entry = Numbers()
-                    entry.connect('activate', lambda *a: search())
+                    entry.connect("activate", lambda *a: search())
                 else:
                     entry = Gtk.Entry()
-                    entry.connect('activate', lambda *a: search())
+                    entry.connect("activate", lambda *a: search())
                 label.set_mnemonic_widget(entry)
                 self.search_grid.attach(entry, 1, i, 1, 1)
-                self.search_grid.fields.append((field['string'], entry))
+                self.search_grid.fields.append((field["string"], entry))
 
             scrolled = Gtk.ScrolledWindow()
             scrolled.add(self.search_grid)
             scrolled.set_shadow_type(Gtk.ShadowType.NONE)
-            scrolled.set_policy(
-                Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             vbox.pack_start(scrolled, expand=True, fill=True, padding=0)
-            find_button = Gtk.Button(label=_('Find'))
-            find_button.connect('clicked', lambda *a: search())
-            find_button.set_image(common.IconFactory.get_image(
-                    'tryton-search', Gtk.IconSize.SMALL_TOOLBAR))
+            find_button = Gtk.Button(label=_("Find"))
+            find_button.connect("clicked", lambda *a: search())
+            find_button.set_image(
+                common.IconFactory.get_image(
+                    "tryton-search", Gtk.IconSize.SMALL_TOOLBAR
+                )
+            )
             find_button.set_can_default(True)
             self.search_popover.set_default_widget(find_button)
             hbuttonbox = Gtk.HButtonBox()
-            hbuttonbox.pack_start(
-                find_button, expand=False, fill=False, padding=0)
+            hbuttonbox.pack_start(find_button, expand=False, fill=False, padding=0)
             hbuttonbox.set_layout(Gtk.ButtonBoxStyle.END)
             vbox.pack_start(hbuttonbox, expand=False, fill=True, padding=0)
             self.search_popover.add(vbox)
             vbox.show_all()
             scrolled.set_size_request(
-                -1, min(self.search_grid.get_preferred_height()[1], 400))
+                -1, min(self.search_grid.get_preferred_height()[1], 400)
+            )
 
         self.search_popover.set_pointing_to(
-            widget.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
+            widget.get_icon_area(Gtk.EntryIconPosition.PRIMARY)
+        )
         self.search_popover.popup()
         if self.search_grid.fields:
             self.search_grid.fields[0][1].grab_focus()
@@ -717,4 +744,4 @@ class ScreenContainer(object):
                 elif isinstance(entry, Selection):
                     entry.treeview.get_selection().unselect_all()
                 else:
-                    entry.set_text('')
+                    entry.set_text("")
