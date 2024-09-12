@@ -2,7 +2,7 @@
 # this repository contains the full copyright notices and license terms.
 import gettext
 
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 import tryton.common as common
 from tryton.common.completion import get_completion, update_completion
@@ -25,7 +25,7 @@ class Many2Many(Widget):
 
         self.widget = Gtk.Frame()
         self.widget.set_shadow_type(Gtk.ShadowType.NONE)
-        self.widget.get_accessible().set_name(attrs.get('string', ''))
+        self.widget.get_accessible().set_name(attrs.get("string", ""))
         vbox = Gtk.VBox(homogeneous=False, spacing=5)
         self.widget.add(vbox)
         self._readonly = True
@@ -35,52 +35,84 @@ class Many2Many(Widget):
         hbox = Gtk.HBox(homogeneous=False, spacing=0)
         hbox.set_border_width(2)
 
-        self.title = Gtk.Label(
-            label=set_underline(attrs.get('string', '')),
-            use_underline=True, halign=Gtk.Align.START)
-        hbox.pack_start(self.title, expand=True, fill=True, padding=0)
+        if not attrs.get("expand_toolbar"):
+            if attrs.get("collapse_body"):
+                click_catcher = Gtk.EventBox.new()
+                click_catcher.set_above_child(True)
+                click_catcher.connect("button-press-event", self._toggle_body)
+
+                collapse_hbox = Gtk.HBox()
+                self.title = Gtk.Label(
+                    label=set_underline(attrs.get("string", "")),
+                    use_underline=True,
+                    halign=Gtk.Align.START,
+                )
+                self.title_expander = Gtk.Image()
+                self.title_expander.set_from_pixbuf(
+                    common.IconFactory.get_pixbuf("tryton-arrow-down")
+                )
+                collapse_hbox.pack_start(
+                    self.title_expander, expand=False, fill=False, padding=0
+                )
+                collapse_hbox.pack_start(
+                    self.title, expand=False, fill=False, padding=0
+                )
+
+                click_catcher.add(collapse_hbox)
+                click_catcher.show()
+                hbox.pack_start(click_catcher, expand=True, fill=True, padding=0)
+            else:
+                self.title = Gtk.Label(
+                    label=set_underline(attrs.get("string", "")),
+                    use_underline=True,
+                    halign=Gtk.Align.START,
+                )
+                hbox.pack_start(self.title, expand=True, fill=True, padding=0)
 
         hbox.pack_start(Gtk.VSeparator(), expand=False, fill=True, padding=0)
 
         tooltips = common.Tooltips()
 
         self.wid_text = Gtk.Entry()
-        self.wid_text.set_placeholder_text(_('Search'))
-        self.wid_text.set_property('width_chars', 13)
-        self.focus_out_id = self.wid_text.connect(
-            'focus-out-event', self._focus_out)
+        self.wid_text.set_placeholder_text(_("Search"))
+        self.wid_text.set_property("width_chars", 13)
+        self.focus_out_id = self.wid_text.connect("focus-out-event", self._focus_out)
         self.focus_out = True
         hbox.pack_start(self.wid_text, expand=True, fill=True, padding=0)
 
-        if int(self.attrs.get('completion', 1)):
+        if int(self.attrs.get("completion", 1)):
             self.wid_completion = get_completion(
-                search=self.read_access,
-                create=self.create_access)
-            self.wid_completion.connect('match-selected',
-                self._completion_match_selected)
-            self.wid_completion.connect('action-activated',
-                self._completion_action_activated)
+                search=self.read_access, create=self.create_access
+            )
+            self.wid_completion.connect(
+                "match-selected", self._completion_match_selected
+            )
+            self.wid_completion.connect(
+                "action-activated", self._completion_action_activated
+            )
             self.wid_text.set_completion(self.wid_completion)
-            self.wid_text.connect('changed', self._update_completion)
+            self.wid_text.connect("changed", self._update_completion)
         else:
             self.wid_completion = None
 
         self.but_add = Gtk.Button(can_focus=False)
-        tooltips.set_tip(self.but_add, _('Add existing record'))
-        self.but_add.connect('clicked', self._sig_add)
-        self.but_add.add(common.IconFactory.get_image(
-                'tryton-add', Gtk.IconSize.SMALL_TOOLBAR))
+        tooltips.set_tip(self.but_add, _("Add existing record"))
+        self.but_add.connect("clicked", self._sig_add)
+        self.but_add.add(
+            common.IconFactory.get_image("tryton-add", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         self.but_add.set_relief(Gtk.ReliefStyle.NONE)
         hbox.pack_start(self.but_add, expand=False, fill=False, padding=0)
 
-        self.label = Gtk.Label(label='(_/0)')
+        self.label = Gtk.Label(label="(_/0)")
         hbox.pack_start(self.label, expand=False, fill=False, padding=0)
 
         self.but_remove = Gtk.Button(can_focus=False)
-        tooltips.set_tip(self.but_remove, _('Remove selected record'))
-        self.but_remove.connect('clicked', self._sig_remove)
-        self.but_remove.add(common.IconFactory.get_image(
-                'tryton-remove', Gtk.IconSize.SMALL_TOOLBAR))
+        tooltips.set_tip(self.but_remove, _("Remove selected record"))
+        self.but_remove.connect("clicked", self._sig_remove)
+        self.but_remove.add(
+            common.IconFactory.get_image("tryton-remove", Gtk.IconSize.SMALL_TOOLBAR)
+        )
         self.but_remove.set_relief(Gtk.ReliefStyle.NONE)
         hbox.pack_start(self.but_remove, expand=False, fill=False, padding=0)
 
@@ -89,37 +121,51 @@ class Many2Many(Widget):
         frame = Gtk.Frame()
         frame.add(hbox)
         # XXX: support expand_toolbar
-        if attrs.get('expand_toolbar'):
+        if attrs.get("expand_toolbar"):
             frame.set_shadow_type(Gtk.ShadowType.NONE)
         else:
             frame.set_shadow_type(Gtk.ShadowType.OUT)
             vbox.pack_start(frame, expand=False, fill=True, padding=0)
 
-        model = attrs['relation']
+        model = attrs["relation"]
         breadcrumb = list(self.view.screen.breadcrumb)
-        breadcrumb.append(
-            attrs.get('string') or common.MODELNAME.get(model))
-        self.screen = Screen(model,
-            view_ids=attrs.get('view_ids', '').split(','),
-            mode=['tree'], views_preload=attrs.get('views', {}),
-            order=attrs.get('order'),
+        breadcrumb.append(attrs.get("string") or common.MODELNAME.get(model))
+        self.screen = Screen(
+            model,
+            view_ids=attrs.get("view_ids", "").split(","),
+            mode=["tree"],
+            views_preload=attrs.get("views", {}),
+            order=attrs.get("order"),
             row_activate=self._on_activate,
             readonly=True,
             limit=None,
             context=self.view.screen.context,
-            breadcrumb=breadcrumb)
+            breadcrumb=breadcrumb,
+        )
         self.screen.windows.append(self)
 
         vbox.pack_start(self.screen.widget, expand=True, fill=True, padding=0)
 
-        self.title.set_mnemonic_widget(
-            self.screen.current_view.mnemonic_widget)
+        self.title.set_mnemonic_widget(self.screen.current_view.mnemonic_widget)
 
-        self.screen.widget.connect('key_press_event', self.on_keypress)
-        self.wid_text.connect('key_press_event', self.on_keypress)
+        self.screen.widget.connect("key_press_event", self.on_keypress)
+        self.wid_text.connect("key_press_event", self.on_keypress)
+
+        self._popup = False
+
+        if not attrs.get("expand_toolbar") and attrs.get("collapse_body") == "1":
+
+            def hide_body():
+                self.screen.widget.hide()
+                self.widget.set_vexpand(False)
+                self.title_expander.set_from_pixbuf(
+                    common.IconFactory.get_pixbuf("tryton-arrow-right")
+                )
+
+            GLib.idle_add(hide_body)
 
     def _color_widget(self):
-        if hasattr(self.screen.current_view, 'treeview'):
+        if hasattr(self.screen.current_view, "treeview"):
             return self.screen.current_view.treeview
         return super(Many2Many, self)._color_widget()
 
@@ -156,7 +202,7 @@ class Many2Many(Widget):
         self.screen.destroy()
 
     def get_access(self, type_):
-        model = self.attrs['relation']
+        model = self.attrs["relation"]
         if model:
             return common.MODELACCESS[model][type_]
         else:
@@ -164,17 +210,31 @@ class Many2Many(Widget):
 
     @property
     def read_access(self):
-        return self.get_access('read')
+        return self.get_access("read")
 
     @property
     def create_access(self):
-        return int(self.attrs.get('create', 1)) and self.get_access('create')
+        return int(self.attrs.get("create", 1)) and self.get_access("create")
+
+    def _toggle_body(self, eventbox, event):
+        if self.screen.widget.props.visible:
+            self.screen.widget.hide()
+            self.widget.set_vexpand(False)
+            self.title_expander.set_from_pixbuf(
+                common.IconFactory.get_pixbuf("tryton-arrow-right")
+            )
+        else:
+            self.screen.widget.show()
+            self.widget.set_vexpand(True)
+            self.title_expander.set_from_pixbuf(
+                common.IconFactory.get_pixbuf("tryton-arrow-down")
+            )
 
     def _sig_add(self, *args):
         if not self.focus_out:
             return
         domain = self.field.domain_get(self.record)
-        add_remove = self.record.expr_eval(self.attrs.get('add_remove'))
+        add_remove = self.record.expr_eval(self.attrs.get("add_remove"))
         if add_remove:
             domain = [domain, add_remove]
         context = self.field.get_search_context(self.record)
@@ -190,18 +250,23 @@ class Many2Many(Widget):
                 self.screen.load(ids, modified=True)
                 self.screen.display(res_id=ids[0])
             self.screen.set_cursor()
-            self.wid_text.set_text('')
-        win = WinSearch(self.attrs['relation'], callback, sel_multi=True,
-            context=context, domain=domain, order=order,
-            view_ids=self.attrs.get('view_ids', '').split(','),
-            views_preload=self.attrs.get('views', {}),
+            self.wid_text.set_text("")
+
+        win = WinSearch(
+            self.attrs["relation"],
+            callback,
+            sel_multi=True,
+            context=context,
+            domain=domain,
+            order=order,
+            view_ids=self.attrs.get("view_ids", "").split(","),
+            views_preload=self.attrs.get("views", {}),
             new=self.create_access,
-            title=self.attrs.get('string'))
+            title=self.attrs.get("string"),
+        )
         win.screen.search_filter(quote(value))
         if len(win.screen.group) == 1:
-            callback([
-                    (r.id, r.value.get('rec_name', ''))
-                    for r in win.screen.group])
+            callback([(r.id, r.value.get("rec_name", "")) for r in win.screen.group])
             win.destroy()
         else:
             win.show()
@@ -214,20 +279,24 @@ class Many2Many(Widget):
 
     def _get_screen_form(self):
         domain = self.field.domain_get(self.record)
-        add_remove = self.record.expr_eval(self.attrs.get('add_remove'))
+        add_remove = self.record.expr_eval(self.attrs.get("add_remove"))
         if add_remove:
             domain = [domain, add_remove]
         context = self.field.get_context(self.record)
         # Remove the first tree view as mode is form only
-        view_ids = self.attrs.get('view_ids', '').split(',')[1:]
-        model = self.attrs['relation']
+        view_ids = self.attrs.get("view_ids", "").split(",")[1:]
+        model = self.attrs["relation"]
         breadcrumb = list(self.view.screen.breadcrumb)
-        breadcrumb.append(
-            self.attrs.get('string') or common.MODELNAME.get(model))
-        return Screen(model, domain=domain,
+        breadcrumb.append(self.attrs.get("string") or common.MODELNAME.get(model))
+        return Screen(
+            model,
+            domain=domain,
             view_ids=view_ids,
-            mode=['form'], views_preload=self.attrs.get('views', {}),
-            context=context, breadcrumb=breadcrumb)
+            mode=["form"],
+            views_preload=self.attrs.get("views", {}),
+            context=context,
+            breadcrumb=breadcrumb,
+        )
 
     def _sig_edit(self):
         if not self.screen.current_record:
@@ -240,13 +309,14 @@ class Many2Many(Widget):
         def callback(result):
             if result:
                 screen.current_record.save()
-                added = 'id' in self.screen.current_record.modified_fields
+                added = "id" in self.screen.current_record.modified_fields
                 # Force a reload on next display
                 self.screen.current_record.cancel()
                 if added:
-                    self.screen.current_record.modified_fields.setdefault('id')
+                    self.screen.current_record.modified_fields.setdefault("id")
                 # Force a display to clear the CellCache
                 self.screen.display()
+
         WinForm(screen, callback)
 
     def _sig_new(self):
@@ -257,12 +327,17 @@ class Many2Many(Widget):
             if result:
                 record = screen.current_record
                 self.screen.load([record.id], modified=True)
-            self.wid_text.set_text('')
+            self.wid_text.set_text("")
             self.wid_text.grab_focus()
 
         self.focus_out = False
-        WinForm(screen, callback, new=True, save_current=True,
-            rec_name=self.wid_text.get_text())
+        WinForm(
+            screen,
+            callback,
+            new=True,
+            save_current=True,
+            rec_name=self.wid_text.get_text(),
+        )
 
     def _readonly_set(self, value):
         self._readonly = value
@@ -276,32 +351,26 @@ class Many2Many(Widget):
         self._set_label_state()
 
     def _set_label_state(self):
-        common.apply_label_attributes(
-            self.title, self._readonly, self._required)
+        common.apply_label_attributes(self.title, self._readonly, self._required)
 
     def _set_button_sensitive(self):
         if self.record and self.field:
-            field_size = self.record.expr_eval(self.attrs.get('size'))
+            field_size = self.record.expr_eval(self.attrs.get("size"))
             m2m_size = len(self.field.get_eval(self.record))
-            size_limit = (field_size is not None
-                and m2m_size >= field_size >= 0)
+            size_limit = field_size is not None and m2m_size >= field_size >= 0
         else:
             size_limit = False
 
-        self.but_add.set_sensitive(bool(
-                not self._readonly
-                and not size_limit))
-        self.but_remove.set_sensitive(bool(
-                not self._readonly
-                and self._position))
+        self.but_add.set_sensitive(bool(not self._readonly and not size_limit))
+        self.but_remove.set_sensitive(bool(not self._readonly and self._position))
 
     def record_message(self, position, size, *args):
         self._position = position
-        name = str(position) if position else '_'
+        name = str(position) if position else "_"
         selected = len(self.screen.selected_records)
         if selected > 1:
-            name += '#%i' % selected
-        name = '(%s/%s)' % (name, common.humanize(size))
+            name += "#%i" % selected
+        name = "(%s/%s)" % (name, common.humanize(size))
         self.label.set_text(name)
         self._set_button_sensitive()
 
@@ -324,9 +393,9 @@ class Many2Many(Widget):
         return True
 
     def _completion_match_selected(self, completion, model, iter_):
-        record_id, = model.get(iter_, 1)
+        (record_id,) = model.get(iter_, 1)
         self.screen.load([record_id], modified=True)
-        self.wid_text.set_text('')
+        self.wid_text.set_text("")
         self.wid_text.grab_focus()
 
         completion_model = self.wid_completion.get_model()
@@ -339,13 +408,12 @@ class Many2Many(Widget):
             return
         if not self.record:
             return
-        model = self.attrs['relation']
+        model = self.attrs["relation"]
         domain = self.field.domain_get(self.record)
-        add_remove = self.record.expr_eval(self.attrs.get('add_remove'))
+        add_remove = self.record.expr_eval(self.attrs.get("add_remove"))
         if add_remove:
             domain = [domain, add_remove]
-        update_completion(
-            self.wid_text, self.record, self.field, model, domain)
+        update_completion(self.wid_text, self.record, self.field, model, domain)
 
     def _completion_action_activated(self, completion, index):
         if index == 0:
