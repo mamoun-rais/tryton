@@ -35,6 +35,11 @@ class Many2Many(Widget):
         hbox = Gtk.HBox(homogeneous=False, spacing=0)
         hbox.set_border_width(2)
 
+        self.title = Gtk.Label(
+            label=set_underline(attrs.get("string", "")),
+            use_underline=True,
+            halign=Gtk.Align.START,
+        )
         if not attrs.get("expand_toolbar"):
             if attrs.get("collapse_body"):
                 click_catcher = Gtk.EventBox.new()
